@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Panel de Coyote</title>
+<!-- Panel de Coyote: página fija y sin datos; lo que muestra viaja en la dirección (?d=…, JSON en base64url) y
+     lo arma el bot (fitiabot/core/panel.py). Solo cifras y títulos de crashes: nada de usuarios. -->
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#faf8ef;--ink:#776e65;--dark:#3c3a32;--card:#f3efe4;--line:#e4ddcc;--bar:#bbada0;--bad:#f67c5f;
+ --good:#8fae7e;--gold:#edc22e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--dark);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
+ padding:20px 16px 40px;-webkit-font-smoothing:antialiased}
+h1{font-size:22px;font-weight:700;margin-bottom:2px}
+.sub{color:var(--ink);font-size:13px;margin-bottom:18px}
+.app{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
+.app h2{font-size:17px;margin-bottom:6px}
+.mood{font-size:15px;margin-bottom:12px}
+.stats{display:flex;gap:8px;margin-bottom:14px}
+.stat{flex:1;background:var(--bg);border-radius:10px;padding:10px 8px;text-align:center}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:11px;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
+.label{font-size:12px;color:var(--ink);text-transform:uppercase;letter-spacing:.05em;margin:4px 0 8px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:84px;margin-bottom:4px}
+.chart div{flex:1;background:var(--bar);border-radius:4px 4px 2px 2px;min-height:3px;position:relative}
+.chart div.alert{background:var(--bad)}
+.chart div.today{outline:2px solid var(--dark);outline-offset:1px}
+.days{display:flex;gap:4px;font-size:9px;color:var(--ink);margin-bottom:14px}
+.days span{flex:1;text-align:center}
+ol{list-style:none}
+li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
+li:first-child{border-top:0}
+li .n{font-weight:700;min-width:44px;text-align:right}
+li .t{flex:1;word-break:break-word}
+li small{color:var(--ink)}
+.empty{color:var(--ink);font-size:13px;padding:6px 0}
+.foot{color:var(--ink);font-size:12px;text-align:center;margin-top:20px}
+</style>
+</head>
+<body>
+<h1>🐺 Panel de Coyote</h1>
+<div class="sub" id="sub"></div>
+<div id="apps"></div>
+<div class="foot">Solo lectura · los datos son de la última revisión de las 10:00</div>
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+function decode() {
+  const raw = new URLSearchParams(location.search).get("d") || "";
+  try {
+    const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+    const bytes = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (e) { return {apps: []}; }
+}
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const weekday = iso => ["D", "L", "M", "X", "J", "V", "S"][new Date(iso + "T12:00:00").getDay()];
+
+function chart(days) {
+  if (!days.length) return '<div class="empty">Todavía no hay revisiones guardadas.</div>';
+  const max = Math.max(1, ...days.map(d => d.users));
+  const bars = days.map((d, i) => `<div class="${d.alerts ? "alert" : ""} ${i === days.length - 1 ? "today" : ""}"
+    style="height:${Math.max(4, Math.round(d.users / max * 100))}%" title="${d.date}: ${d.users} usuarios"></div>`).join("");
+  const labels = days.map(d => `<span>${weekday(d.date)}</span>`).join("");
+  return `<div class="chart">${bars}</div><div class="days">${labels}</div>`;
+}
+
+function list(items, empty) {
+  if (!items.length) return `<div class="empty">${empty}</div>`;
+  return "<ol>" + items.map(i => `<li><span class="n">${i.users}👤</span><span class="t">${esc(i.title)}
+    ${i.version ? `<br><small>v${esc(i.version)}</small>` : ""}${i.kind ? `<br><small>${esc(i.kind)}</small>` : ""}</span></li>`).join("") + "</ol>";
+}
+
+const data = decode();
+const name = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : "";
+document.getElementById("sub").textContent = (name ? `¿Qué tal, ${name}? ` : "") + "Así van las apps hoy.";
+document.getElementById("apps").innerHTML = data.apps.length ? data.apps.map(app => `
+  <section class="app">
+    <h2>${esc(app.name)}</h2>
+    <div class="mood">${esc(app.mood || "Sin revisión de crashes todavía.")}</div>
+    <div class="stats">
+      <div class="stat"><b>🐺 ${app.streak}</b><span>días sin crashes nuevos</span></div>
+      <div class="stat"><b>${app.alerts.length}</b><span>avisos hoy</span></div>
+      ${app.cases === null ? "" : `<div class="stat"><b>${app.cases}</b><span>casos abiertos</span></div>`}
+    </div>
+    <div class="label">Usuarios con crashes · 14 días</div>
+    ${chart(app.days)}
+    ${app.alerts.length ? `<div class="label">Avisos</div>${list(app.alerts, "")}` : ""}
+    <div class="label">Top de la última revisión</div>
+    ${list(app.top, "Sin crashes fatales en el top. Chévere.")}
+  </section>`).join("") : '<div class="empty">No llegaron datos. Ábrelo desde el botón del bot.</div>';
+</script>
+</body>
+</html>
