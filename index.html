@@ -208,7 +208,8 @@ function crashesTab() {
     `<li><div class="row"><span>${esc(a.title)}</span><span class="tag bad">${esc(a.kind)}</span></div><small>${a.users} usuarios</small></li>`).join("")}</ul></div>`;
   html += `<div class="card"><h2>📊 Top crashes <small>${c.date ? dm(c.date) : ""}</small></h2>${c.top.length ? `<ul class="list">${c.top.map((t, i) =>
     `<li><details><summary><div class="row"><span><b>${i + 1}.</b> ${esc(t.title)}</span><b>${t.users}👤</b></div>
-      <span class="more">ver más ▾</span></summary><small>${t.sub ? esc(t.sub) + "<br>" : ""}${t.events ? t.events + " eventos · " : ""}v${esc(t.version)}</small></details></li>`).join("")}</ul>`
+      <span class="more">ver más ▾</span></summary><small>${t.sub ? esc(t.sub) + "<br>" : ""}${t.events ? t.events + " eventos · " : ""}v${esc(t.version)}</small>
+      ${t.id && D.bot ? `<br><button class="chip" data-crash="${esc(t.id)}" data-crash-app="${esc(app.id)}" style="margin-top:8px">🔎 Analizar con Coyote</button>` : ""}</details></li>`).join("")}</ul>`
     : `<div class="empty-msg">Sin crashes fatales en el top. Chévere.</div>`}</div>`;
   return html;
 }
@@ -271,6 +272,13 @@ function render() {
   appChips();
   document.getElementById("view").innerHTML = TABS.find(t => t[0] === tab)[2]();
 }
+document.addEventListener("click", e => {  // deep link al bot: analiza ese crash
+  const b = e.target.closest("[data-crash]");
+  if (!b) return;
+  const suffix = b.dataset.crashApp && b.dataset.crashApp !== D.default_app ? "__" + b.dataset.crashApp : "";
+  const link = `https://t.me/${D.bot}?start=` + `crash_${b.dataset.crash}${suffix}`.slice(0, 64);
+  if (tg) { tg.openTelegramLink(link); tg.close(); } else location.href = link;
+});
 document.addEventListener("click", e => {
   const t = e.target.closest("[data-tab]"), a = e.target.closest("[data-app]");
   if (t) { tab = t.dataset.tab; render(); window.scrollTo(0, 0); }
