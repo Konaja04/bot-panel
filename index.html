@@ -4,95 +4,293 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Panel de Coyote</title>
-<!-- Panel de Coyote: página fija y sin datos; lo que muestra viaja en la dirección (?d=…, JSON en base64url) y
-     lo arma el bot (fitiabot/core/panel.py). Solo cifras y títulos de crashes: nada de usuarios. -->
+<!-- Panel de Coyote: página fija y sin datos. Lo que muestra viaja en la dirección (?z=…: JSON comprimido con gzip
+     en base64url) y lo arma el bot (fitiabot/core/panel.py). Nada de usuarios ni de casos concretos. -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-:root{--bg:#faf8ef;--ink:#776e65;--dark:#3c3a32;--card:#f3efe4;--line:#e4ddcc;--bar:#bbada0;--bad:#f67c5f;
- --good:#8fae7e;--gold:#edc22e}
-*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#faf8ef;--ink:#776e65;--dark:#3c3a32;--card:#f3efe4;--line:#e4ddcc;--soft:#ece6d6;--bar:#bbada0;
+ --bad:#e0715a;--good:#7f9f6e;--gold:#d9a72a;--blue:#6f8fa8}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--dark);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
- padding:20px 16px 40px;-webkit-font-smoothing:antialiased}
-h1{font-size:22px;font-weight:700;margin-bottom:2px}
-.sub{color:var(--ink);font-size:13px;margin-bottom:18px}
-.app{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px}
-.app h2{font-size:17px;margin-bottom:6px}
-.mood{font-size:15px;margin-bottom:12px}
-.stats{display:flex;gap:8px;margin-bottom:14px}
-.stat{flex:1;background:var(--bg);border-radius:10px;padding:10px 8px;text-align:center}
-.stat b{display:block;font-size:22px}
-.stat span{font-size:11px;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
-.label{font-size:12px;color:var(--ink);text-transform:uppercase;letter-spacing:.05em;margin:4px 0 8px}
-.chart{display:flex;align-items:flex-end;gap:4px;height:84px;margin-bottom:4px}
-.chart div{flex:1;background:var(--bar);border-radius:4px 4px 2px 2px;min-height:3px;position:relative}
-.chart div.alert{background:var(--bad)}
-.chart div.today{outline:2px solid var(--dark);outline-offset:1px}
-.days{display:flex;gap:4px;font-size:9px;color:var(--ink);margin-bottom:14px}
-.days span{flex:1;text-align:center}
-ol{list-style:none}
-li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:13px}
-li:first-child{border-top:0}
-li .n{font-weight:700;min-width:44px;text-align:right}
-li .t{flex:1;word-break:break-word}
-li small{color:var(--ink)}
-.empty{color:var(--ink);font-size:13px;padding:6px 0}
-.foot{color:var(--ink);font-size:12px;text-align:center;margin-top:20px}
+ padding:16px 14px 48px;-webkit-font-smoothing:antialiased}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:21px;font-weight:700}
+.sub{color:var(--ink);font-size:12px}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:0 -14px 12px;padding:0 14px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;background:var(--card);color:var(--ink);font:600 13px -apple-system,sans-serif;
+ padding:8px 13px;border-radius:999px}
+.tab.on{background:var(--dark);color:var(--bg)}
+.apps{display:flex;gap:6px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);font:600 12px -apple-system,sans-serif;
+ padding:5px 11px;border-radius:999px}
+.chip.on{border-color:var(--dark);color:var(--dark);background:var(--card)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:baseline}
+.card h2 small{font-weight:500;color:var(--ink);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:var(--card);border-radius:12px;padding:12px}
+.card .kpi{background:var(--bg)}
+.card .kpis{margin-bottom:0}
+.kpi b{display:block;font-size:24px;line-height:1.1}
+.kpi span{font-size:11px;color:var(--ink);text-transform:uppercase;letter-spacing:.04em}
+.kpi i{font-style:normal;font-size:12px;color:var(--ink)}
+.mood{font-size:15px;margin-bottom:10px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:110px;position:relative}
+.bars .col{flex:1;display:flex;flex-direction:column-reverse;height:100%;cursor:pointer;border-radius:4px 4px 2px 2px;overflow:hidden}
+.bars .col.sel{outline:2px solid var(--dark);outline-offset:1px}
+.bars .seg{width:100%}
+.bars .empty{height:3px;background:var(--soft);border-radius:2px}
+.axis{display:flex;gap:3px;font-size:9px;color:var(--ink);margin-top:4px}
+.axis span{flex:1;text-align:center}
+.tip{font-size:12px;color:var(--dark);background:var(--soft);border-radius:8px;padding:7px 9px;margin-top:8px;min-height:32px}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--ink);margin-top:8px}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.hbar{display:grid;grid-template-columns:92px 1fr 38px;align-items:center;gap:8px;font-size:13px;margin:6px 0}
+.hbar .lab{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hbar .track{background:var(--soft);border-radius:6px;height:12px;overflow:hidden}
+.hbar .fill{height:100%;border-radius:6px}
+.hbar .val{text-align:right;font-weight:600}
+.donut{display:flex;align-items:center;gap:14px}
+.donut svg{flex:none}
+ul.list{list-style:none}
+ul.list li{padding:9px 0;border-top:1px solid var(--line);font-size:13px}
+ul.list li:first-child{border-top:0}
+ul.list .row{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}
+ul.list small{color:var(--ink)}
+.tag{flex:none;display:inline-block;font-size:10px;font-weight:700;padding:2px 6px;border-radius:5px;background:var(--soft);color:var(--ink)}
+.tag.bad{background:#f6d9d1;color:#9c3b26}.tag.good{background:#dde8d5;color:#46623a}
+details summary{list-style:none;cursor:pointer}
+details summary::-webkit-details-marker{display:none}
+details[open] summary .more{display:none}
+.more{color:var(--ink);font-size:11px}
+.empty-msg{color:var(--ink);font-size:13px;padding:4px 0}
+.medal{font-size:18px;width:26px;display:inline-block}
+.foot{color:var(--ink);font-size:11px;text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
-<h1>🐺 Panel de Coyote</h1>
-<div class="sub" id="sub"></div>
-<div id="apps"></div>
-<div class="foot">Solo lectura · los datos son de la última revisión de las 10:00</div>
+<header><div><h1>🐺 Panel de Coyote</h1><div class="sub" id="sub"></div></div></header>
+<nav class="tabs" id="tabs"></nav>
+<div class="apps" id="apps"></div>
+<main id="view"></main>
+<div class="foot">Solo lectura · datos de cuando abriste el panel</div>
 <script>
 const tg = window.Telegram && Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
-
-function decode() {
-  const raw = new URLSearchParams(location.search).get("d") || "";
-  try {
-    const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
-    const bytes = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes));
-  } catch (e) { return {apps: []}; }
-}
-
+const COLORS = ["#c9845c", "#6f8fa8", "#7f9f6e", "#b79a4e", "#9b7bb0", "#c0716f", "#5f9c96"];
+const VERDICTS = {bug_ios: "Bug iOS", backend: "Backend", uso_esperado: "Uso esperado", sugerencia: "Sugerencia",
+                  sin_datos: "Sin datos", "sin veredicto": "Sin veredicto"};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-const weekday = iso => ["D", "L", "M", "X", "J", "V", "S"][new Date(iso + "T12:00:00").getDay()];
+const sum = a => a.reduce((x, y) => x + y, 0);
+const wd = iso => ["D", "L", "M", "X", "J", "V", "S"][new Date(iso + "T12:00:00").getDay()];
+const dm = iso => { const d = new Date(iso + "T12:00:00"); return `${d.getDate()}/${d.getMonth() + 1}`; };
+let D = null, tab = "resumen", appIdx = 0, colorOf = {};
 
-function chart(days) {
-  if (!days.length) return '<div class="empty">Todavía no hay revisiones guardadas.</div>';
-  const max = Math.max(1, ...days.map(d => d.users));
-  const bars = days.map((d, i) => `<div class="${d.alerts ? "alert" : ""} ${i === days.length - 1 ? "today" : ""}"
-    style="height:${Math.max(4, Math.round(d.users / max * 100))}%" title="${d.date}: ${d.users} usuarios"></div>`).join("");
-  const labels = days.map(d => `<span>${weekday(d.date)}</span>`).join("");
-  return `<div class="chart">${bars}</div><div class="days">${labels}</div>`;
+async function decode() {
+  const q = new URLSearchParams(location.search);
+  const raw = q.get("z") || q.get("d") || "";
+  if (!raw) return null;
+  const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+  const bytes = Uint8Array.from(atob(b64 + "===".slice((b64.length + 3) % 4)), c => c.charCodeAt(0));
+  if (!q.get("z")) return JSON.parse(new TextDecoder().decode(bytes));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
 }
 
-function list(items, empty) {
-  if (!items.length) return `<div class="empty">${empty}</div>`;
-  return "<ol>" + items.map(i => `<li><span class="n">${i.users}👤</span><span class="t">${esc(i.title)}
-    ${i.version ? `<br><small>v${esc(i.version)}</small>` : ""}${i.kind ? `<br><small>${esc(i.kind)}</small>` : ""}</span></li>`).join("") + "</ol>";
+// ---------- piezas ----------
+function kpi(value, label, note = "") {
+  return `<div class="kpi"><b>${value}</b><span>${label}</span>${note ? `<br><i>${note}</i>` : ""}</div>`;
 }
 
-const data = decode();
-const name = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : "";
-document.getElementById("sub").textContent = (name ? `¿Qué tal, ${name}? ` : "") + "Así van las apps hoy.";
-document.getElementById("apps").innerHTML = data.apps.length ? data.apps.map(app => `
-  <section class="app">
-    <h2>${esc(app.name)}</h2>
-    <div class="mood">${esc(app.mood || "Sin revisión de crashes todavía.")}</div>
-    <div class="stats">
-      <div class="stat"><b>🐺 ${app.streak}</b><span>días sin crashes nuevos</span></div>
-      <div class="stat"><b>${app.alerts.length}</b><span>avisos hoy</span></div>
-      ${app.cases === null ? "" : `<div class="stat"><b>${app.cases}</b><span>casos abiertos</span></div>`}
-    </div>
-    <div class="label">Usuarios con crashes · 14 días</div>
-    ${chart(app.days)}
-    ${app.alerts.length ? `<div class="label">Avisos</div>${list(app.alerts, "")}` : ""}
-    <div class="label">Top de la última revisión</div>
-    ${list(app.top, "Sin crashes fatales en el top. Chévere.")}
-  </section>`).join("") : '<div class="empty">No llegaron datos. Ábrelo desde el botón del bot.</div>';
+// columnas apiladas: items = [{label, parts: [{v, color, name}], tip}]
+let charts = {};
+function columns(id, items, opts = {}) {
+  const max = Math.max(1, ...items.map(i => sum(i.parts.map(p => p.v))));
+  charts[id] = items;
+  const cols = items.map((it, k) => {
+    const total = sum(it.parts.map(p => p.v));
+    const segs = total ? it.parts.filter(p => p.v).map(p =>
+      `<div class="seg" style="height:${p.v / max * 100}%;background:${p.color}"></div>`).join("") : `<div class="empty"></div>`;
+    return `<div class="col" data-chart="${id}" data-k="${k}">${segs}</div>`;
+  }).join("");
+  const axis = items.map((it, k) => `<span>${opts.every && k % opts.every ? "" : esc(it.label)}</span>`).join("");
+  const last = items.length - 1;
+  return `<div class="bars">${cols}</div><div class="axis">${axis}</div>
+    <div class="tip" id="tip-${id}">${items[last] ? items[last].tip : ""}</div>`;
+}
+document.addEventListener("click", e => {
+  const col = e.target.closest(".col");
+  if (!col) return;
+  const items = charts[col.dataset.chart];
+  document.querySelectorAll(`.col[data-chart="${col.dataset.chart}"]`).forEach(c => c.classList.remove("sel"));
+  col.classList.add("sel");
+  document.getElementById("tip-" + col.dataset.chart).innerHTML = items[+col.dataset.k].tip;
+  if (tg && tg.HapticFeedback) tg.HapticFeedback.selectionChanged();
+});
+
+function hbars(rows, color) {  // rows = [[label, value, note?]]
+  if (!rows.length) return `<div class="empty-msg">Nada todavía.</div>`;
+  const max = Math.max(1, ...rows.map(r => r[1]));
+  return rows.map(([label, v], i) => `<div class="hbar"><span class="lab">${esc(label)}</span>
+    <span class="track"><span class="fill" style="display:block;width:${v / max * 100}%;background:${
+      typeof color === "function" ? color(label, i) : color}"></span></span><span class="val">${v}</span></div>`).join("");
+}
+
+function donut(rows) {  // rows = [[label, value]]
+  const total = sum(rows.map(r => r[1]));
+  if (!total) return `<div class="empty-msg">Sin casos en estos días.</div>`;
+  let angle = -Math.PI / 2, paths = "";
+  rows.forEach(([, v], i) => {
+    const a = v / total * Math.PI * 2, r = 42, c = 50;
+    const x1 = c + r * Math.cos(angle), y1 = c + r * Math.sin(angle);
+    angle += a;
+    const x2 = c + r * Math.cos(angle - 0.0001), y2 = c + r * Math.sin(angle - 0.0001);
+    paths += `<path d="M${x1} ${y1} A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x2} ${y2}" stroke="${COLORS[i % COLORS.length]}"
+      stroke-width="14" fill="none"/>`;
+  });
+  const legend = rows.map(([l, v], i) => `<div><i style="background:${COLORS[i % COLORS.length]}"></i>${esc(l)} · <b>${v}</b>
+    <small>(${Math.round(v / total * 100)}%)</small></div>`).join("");
+  return `<div class="donut"><svg width="104" height="104" viewBox="0 0 100 100">${paths}
+    <text x="50" y="55" text-anchor="middle" font-size="18" font-weight="700" fill="#3c3a32">${total}</text></svg>
+    <div class="legend" style="flex-direction:column;gap:5px;margin:0">${legend}</div></div>`;
+}
+
+const personLegend = people => `<div class="legend">${people.map(p =>
+  `<span><i style="background:${colorOf[p]}"></i>${esc(p)}</span>`).join("")}</div>`;
+
+// ---------- pestañas ----------
+function appChips() {
+  const el = document.getElementById("apps");
+  if (!["crashes", "codigo"].includes(tab) || D.apps.length < 2) { el.innerHTML = ""; return; }
+  el.innerHTML = D.apps.map((a, i) => `<button class="chip ${i === appIdx ? "on" : ""}" data-app="${i}">${esc(a.name)}</button>`).join("");
+}
+
+function resumen() {
+  let html = "";
+  D.apps.forEach(app => {
+    const c = app.crashes, g = app.code;
+    html += `<div class="card"><h2>${esc(app.name)}</h2>`;
+    if (c) html += `<div class="mood">${esc(c.mood || "Todavía sin revisión de crashes guardada.")}</div>`;
+    html += `<div class="kpis">`;
+    if (c) html += kpi(`🐺 ${c.streak}`, "días sin crashes nuevos") + kpi(c.alerts.length, "avisos hoy",
+      c.top.length ? `top: ${c.top[0].users} usuarios` : "");
+    if (g) {
+      const top = g.people[0];
+      html += kpi(g.total, `commits · ${g.days.length} días`, top ? `más activo: ${esc(top)}` : "") +
+              kpi(g.branches.filter(b => ![g.main, g.qa].includes(b.name)).length, "ramas activas");
+    }
+    html += `</div></div>`;
+  });
+  const s = D.support;
+  html += `<div class="card"><h2>🆘 Soporte <small>30 días</small></h2><div class="kpis">
+    ${kpi(s.open, "abiertos", s.unowned ? `⚠️ ${s.unowned} sin dueño` : "todos con dueño")}
+    ${kpi(s.closed, "cerrados", s.median_hours != null ? `mediana ${s.median_hours} h` : "")}</div></div>`;
+  if (D.game && D.game.ranking.length) {
+    const lead = D.game.ranking[0], week = D.game.week[0];
+    html += `<div class="card"><h2>🏆 Reto del día</h2><div class="kpis">
+      ${kpi(esc(lead.who), "líder histórico", `${lead.wins} victorias`)}
+      ${kpi(week ? esc(week[0]) : "—", "va ganando la semana", week ? `${week[1]} victorias` : "")}</div></div>`;
+  }
+  return html;
+}
+
+function crashesTab() {
+  const app = D.apps[appIdx], c = app.crashes;
+  if (!c) return `<div class="card"><div class="empty-msg">${esc(app.name)} no tiene Crashlytics conectado.</div></div>`;
+  const items = c.days.map(d => ({label: wd(d.date), parts: [{v: d.users, color: d.alerts ? "var(--bad)" : "var(--bar)"}],
+    tip: `<b>${dm(d.date)}</b> · ${d.users} usuarios en el top · ${d.alerts ? `🚨 ${d.alerts} aviso(s)` : "sin avisos ✅"}`}));
+  let html = `<div class="kpis">${kpi(`🐺 ${c.streak}`, "días sin crashes nuevos")}${kpi(c.alerts.length, "avisos hoy")}</div>
+    <div class="card"><h2>Usuarios con crashes <small>${c.days.length} días · toca una barra</small></h2>
+    ${items.length ? columns("crash", items) : `<div class="empty-msg">Las barras aparecen desde la revisión diaria de las 10:00.</div>`}
+    <div class="legend"><span><i style="background:var(--bar)"></i>sin avisos</span><span><i style="background:var(--bad)"></i>con avisos</span></div></div>`;
+  if (c.alerts.length) html += `<div class="card"><h2>🚨 Avisos</h2><ul class="list">${c.alerts.map(a =>
+    `<li><div class="row"><span>${esc(a.title)}</span><span class="tag bad">${esc(a.kind)}</span></div><small>${a.users} usuarios</small></li>`).join("")}</ul></div>`;
+  html += `<div class="card"><h2>📊 Top crashes <small>${c.date ? dm(c.date) : ""}</small></h2>${c.top.length ? `<ul class="list">${c.top.map((t, i) =>
+    `<li><details><summary><div class="row"><span><b>${i + 1}.</b> ${esc(t.title)}</span><b>${t.users}👤</b></div>
+      <span class="more">ver más ▾</span></summary><small>${t.sub ? esc(t.sub) + "<br>" : ""}${t.events ? t.events + " eventos · " : ""}v${esc(t.version)}</small></details></li>`).join("")}</ul>`
+    : `<div class="empty-msg">Sin crashes fatales en el top. Chévere.</div>`}</div>`;
+  return html;
+}
+
+function codigoTab() {
+  const app = D.apps[appIdx], g = app.code;
+  if (!g) return `<div class="card"><div class="empty-msg">Sin datos de código para ${esc(app.name)}.</div></div>`;
+  const items = g.days.map(d => ({label: wd(d.date), parts: g.people.map(p => ({v: d.by[p] || 0, color: colorOf[p], name: p})),
+    tip: `<b>${dm(d.date)}</b> · ${sum(Object.values(d.by))} commits` + (Object.keys(d.by).length ? " · " +
+      Object.entries(d.by).sort((a, b) => b[1] - a[1]).map(([p, n]) => `${esc(p)} ${n}`).join(", ") : "")}));
+  const totals = g.people.map(p => [p, sum(g.days.map(d => d.by[p] || 0))]);
+  const branches = g.branches.filter(b => ![g.main, g.qa].includes(b.name));
+  let html = `<div class="kpis">${kpi(g.total, "commits", `en ${g.days.length} días`)}${kpi(branches.length, "ramas activas")}</div>
+    <div class="card"><h2>Commits por día <small>toca una barra</small></h2>${columns("code", items)}${personLegend(g.people)}</div>
+    <div class="card"><h2>👨‍💻 Por persona</h2>${hbars(totals, p => colorOf[p])}</div>`;
+  html += `<div class="card"><h2>🌿 Ramas activas <small>commits que no están en ${esc(g.main)}</small></h2>${branches.length ? `<ul class="list">${
+    branches.map(b => `<li><div class="row"><span>${esc(b.name)}</span><span class="tag ${b.ahead ? "" : "good"}">${b.ahead ? `+${b.ahead}` : `en ${esc(g.main)}`}</span></div>
+      <small>${esc(b.who)} · ${dm(b.date)}</small></li>`).join("")}</ul>` : `<div class="empty-msg">Ninguna en estos días.</div>`}</div>`;
+  if (g.merged.length) html += `<div class="card"><h2>📥 Lo que entró</h2><ul class="list">${g.merged.map(m =>
+    `<li><div class="row"><span>${esc(m.subject)}</span><span class="tag ${m.branch === g.main ? "good" : ""}">${esc(m.branch)}</span></div>
+      <small>${esc(m.who)} · ${dm(m.date)}</small></li>`).join("")}</ul></div>`;
+  return html;
+}
+
+function soporteTab() {
+  const s = D.support;
+  const items = s.days.map(d => ({label: dm(d.date), parts: [{v: d.n, color: "var(--blue)"}],
+    tip: `<b>${dm(d.date)}</b> · ${d.n} caso(s) nuevo(s)`}));
+  return `<div class="kpis">${kpi(s.total, "casos · 30 días")}${kpi(s.open, "abiertos", s.unowned ? `⚠️ ${s.unowned} sin dueño` : "")}
+      ${kpi(s.closed, "cerrados")}${kpi(s.median_hours != null ? s.median_hours + " h" : "—", "mediana para cerrar")}</div>
+    <div class="card"><h2>Casos por día <small>toca una barra</small></h2>${columns("sup", items, {every: 5})}</div>
+    <div class="card"><h2>🔎 Qué eran</h2>${donut(s.verdicts.map(([k, v]) => [VERDICTS[k] || k, v]))}</div>
+    <div class="card"><h2>🙋 Quién los cerró</h2>${hbars(s.owners, p => colorOf[p] || "var(--bar)")}</div>
+    ${s.apps.length > 1 ? `<div class="card"><h2>📱 Por app</h2>${hbars(s.apps, "var(--blue)")}</div>` : ""}`;
+}
+
+function retoTab() {
+  const g = D.game;
+  if (!g || !g.ranking.length) return `<div class="card"><div class="empty-msg">Todavía no hay partidas del Reto.</div></div>`;
+  const medals = ["🥇", "🥈", "🥉"];
+  let html = `<div class="card"><h2>🏆 Ranking histórico</h2><ul class="list">${g.ranking.map((r, i) =>
+    `<li><div class="row"><span><span class="medal">${medals[i] || ""}</span>${esc(r.who)}</span><b>${r.wins} 🏆</b></div>
+      <small>${r.podiums} podios · ${r.plays} partidas · gana el ${r.plays ? Math.round(r.wins / r.plays * 100) : 0}%</small></li>`).join("")}</ul></div>`;
+  html += `<div class="card"><h2>📅 Esta semana</h2>${hbars(g.week, p => colorOf[p])}</div>`;
+  const kinds = Object.entries(g.kinds);
+  if (kinds.length) html += `<div class="card"><h2>🧩 Quién manda en cada juego</h2><ul class="list">${kinds.map(([k, rows]) =>
+    `<li><div class="row"><span>${esc(k.charAt(0).toUpperCase() + k.slice(1))}</span><span>${rows.map(([p, n]) => `${esc(p)} <b>${n}</b>`).join(" · ")}</span></div></li>`).join("")}</ul></div>`;
+  html += `<div class="card"><h2>🗓️ Últimos días</h2><ul class="list">${g.recent.map(r =>
+    `<li><div class="row"><span>${dm(r.day)} · ${esc(r.game)}</span><span>🥇 ${esc(r.winner)}</span></div><small>${esc(r.result)}</small></li>`).join("")}</ul></div>`;
+  return html;
+}
+
+const TABS = [["resumen", "Resumen", resumen], ["crashes", "Crashes", crashesTab], ["codigo", "Código", codigoTab],
+              ["soporte", "Soporte", soporteTab], ["reto", "Reto", retoTab]];
+
+function render() {
+  charts = {};
+  document.getElementById("tabs").innerHTML = TABS.map(([id, label]) =>
+    `<button class="tab ${id === tab ? "on" : ""}" data-tab="${id}">${label}</button>`).join("");
+  appChips();
+  document.getElementById("view").innerHTML = TABS.find(t => t[0] === tab)[2]();
+}
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-tab]"), a = e.target.closest("[data-app]");
+  if (t) { tab = t.dataset.tab; render(); window.scrollTo(0, 0); }
+  if (a) { appIdx = +a.dataset.app; render(); }
+  if ((t || a) && tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred("light");
+});
+
+decode().then(data => {
+  if (!data) throw new Error("sin datos");
+  D = data;
+  const people = [...new Set([...(D.team || []), ...D.apps.flatMap(a => a.code ? a.code.people : []),
+    ...(D.game ? D.game.ranking.map(r => r.who) : []), ...D.support.owners.map(o => o[0])])];
+  people.forEach((p, i) => colorOf[p] = COLORS[i % COLORS.length]);
+  const name = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user.first_name : "";
+  document.getElementById("sub").textContent = (name ? `¿Qué tal, ${name}? · ` : "") + `datos de las ${D.at.slice(11)}`;
+  render();
+}).catch(() => {
+  document.getElementById("view").innerHTML = `<div class="card"><div class="empty-msg">No llegaron datos. Ábrelo desde
+    el botón de /panel en el chat con Coyote.</div></div>`;
+});
 </script>
 </body>
 </html>
